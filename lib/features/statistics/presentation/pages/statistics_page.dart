@@ -405,7 +405,10 @@ class _StatisticsPageState extends State<StatisticsPage> {
               return BarTooltipItem(
                 _tooltipText(visible, group.x),
                 AppTypography.caption.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface,
+                  // fl_chart paints the tooltip background with a fixed dark
+                  // colour (blueGrey.darken(15)) in both experiences, so the
+                  // label stays white for contrast in Sleep and Wake modes.
+                  color: Colors.white,
                 ),
               );
             },
@@ -456,7 +459,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
                 return LineTooltipItem(
                   _tooltipText(visible, spot.spotIndex),
                   AppTypography.caption.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
+                    color: Colors.white,
                   ),
                 );
               }).toList();
