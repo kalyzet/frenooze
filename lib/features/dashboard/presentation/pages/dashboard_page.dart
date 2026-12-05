@@ -8,14 +8,25 @@ import '../../../../core/widgets/app_logo.dart';
 import '../../../sleep_session/domain/entities/sleep_session.dart';
 import '../../../sleep_session/domain/services/duration_calculator.dart';
 import '../../../sleep_session/presentation/bloc/sleep_session_bloc.dart';
+import '../../../statistics/domain/entities/sleep_statistics.dart';
+import '../../../statistics/domain/entities/statistics_range.dart';
+import '../../../statistics/domain/usecases/get_sleep_statistics.dart';
 
 /// Dashboard with the Main Sleep Action Card (DESIGN §4.4).
 ///
 /// Idle: one tap starts a session (PRD §4.2.1). Active: shows the start time
 /// and the running duration derived from the stored timestamp — recomputed
 /// on screen, never by a background timer (PRD §4.2.3).
+///
+/// While a session runs, a wake-up estimate card sits under the active card:
+/// start time plus the 7-day average sleep duration (ARCHITECTURE §5.1 —
+/// data comes from the statistics use case, never computed here). It is
+/// display-only state and disappears the moment the session ends.
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+  const DashboardPage({super.key, required this.getSleepStatistics});
+
+  /// Source of the 7-day average duration behind the wake-up estimate.
+  final GetSleepStatistics getSleepStatistics;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -23,6 +34,12 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   Timer? _ticker;
+
+  /// Session id the average below was loaded for (one load per session).
+  String? _estimateSessionId;
+
+  /// 7-day average duration for the active session; null = no data yet.
+  Duration? _averageDuration;
 
   @override
   void initState() {
@@ -53,11 +70,49 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  /// Loads the 7-day average once per running session so the wake-up
+  /// estimate always reflects data recorded before this session started.
+  Future<void> _ensureEstimate(SleepSession session) async {
+    if (_estimateSessionId == session.id) {
+      return;
+    }
+    _estimateSessionId = session.id;
+    _averageDuration = null;
+    try {
+      final SleepStatistics statistics =
+          await widget.getSleepStatistics(StatisticsRange.days7);
+      if (!mounted || _estimateSessionId != session.id) {
+        return;
+      }
+      setState(() {
+        _averageDuration = statistics.averageDuration;
+      });
+    } on Exception {
+      if (!mounted || _estimateSessionId != session.id) {
+        return;
+      }
+      setState(() {
+        _averageDuration = null;
+      });
+    }
+  }
+
+  /// Drops the estimate when no session is running (wake-up ends the flow).
+  void _clearEstimate() {
+    _estimateSessionId = null;
+    _averageDuration = null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<SleepSessionBloc, SleepSessionState>(
       listener: (BuildContext context, SleepSessionState state) {
         _syncTicker(state);
+        if (state is SleepSessionSleeping) {
+          unawaited(_ensureEstimate(state.session));
+        } else {
+          _clearEstimate();
+        }
         final ScaffoldMessengerState messenger =
             ScaffoldMessenger.of(context);
         if (state is SleepSessionFailure) {
@@ -78,7 +133,9 @@ class _DashboardPageState extends State<DashboardPage> {
       builder: (BuildContext context, SleepSessionState state) {
         return Scaffold(
           appBar: AppBar(title: const LogoTitle('Frenooze')),
-          body: Padding(
+          body: SingleChildScrollView(
+            // Scrollable so the active card + wake-up estimate still fit on
+            // short screens instead of overflowing the column.
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,6 +148,11 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 _buildCard(context, state),
+                if (state is SleepSessionSleeping &&
+                    _averageDuration != null) ...<Widget>[
+                  const SizedBox(height: AppSpacing.md),
+                  _estimateCard(state.session, _averageDuration!),
+                ],
               ],
             ),
           ),
@@ -179,6 +241,41 @@ class _DashboardPageState extends State<DashboardPage> {
                   .read<SleepSessionBloc>()
                   .add(const EndSleepRequested()),
               child: const Text('Saya sudah bangun'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Display-only wake-up estimate: start time + the 7-day average
+  /// duration. Never persisted — nothing to compare against actual sleep.
+  Widget _estimateCard(SleepSession session, Duration average) {
+    final DateTime estimate = session.startedAtUtc.add(average);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          children: <Widget>[
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Icon(Icons.schedule),
+                SizedBox(width: AppSpacing.xs),
+                Text('Estimasi Bangun', style: AppTypography.heading3),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              _formatClock(estimate, session.startOffsetMinutes),
+              style: AppTypography.display,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              'Rata-rata 7 hari · ${_formatSummary(average)}',
+              style: AppTypography.caption,
+              textAlign: TextAlign.center,
             ),
           ],
         ),

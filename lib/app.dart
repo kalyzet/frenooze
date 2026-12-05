@@ -7,6 +7,7 @@ import 'core/theme/theme_mode_controller.dart';
 import 'features/data_management/presentation/bloc/data_management_bloc.dart';
 import 'features/sleep_history/presentation/bloc/history_bloc.dart';
 import 'features/sleep_session/presentation/bloc/sleep_session_bloc.dart';
+import 'features/statistics/domain/usecases/get_sleep_statistics.dart';
 import 'features/statistics/presentation/bloc/statistics_bloc.dart';
 import 'features/wake_up/presentation/bloc/wake_up_bloc.dart';
 import 'features/wake_up/presentation/pages/wake_up_page.dart';
@@ -20,6 +21,7 @@ class FrenoozeApp extends StatelessWidget {
     required this.historyBloc,
     required this.statisticsBloc,
     required this.dataManagementBloc,
+    required this.getSleepStatistics,
   });
 
   final ThemeModeController themeModeController;
@@ -28,6 +30,7 @@ class FrenoozeApp extends StatelessWidget {
   final HistoryBloc historyBloc;
   final StatisticsBloc statisticsBloc;
   final DataManagementBloc dataManagementBloc;
+  final GetSleepStatistics getSleepStatistics;
 
   /// The design mode follows application state, never the clock
   /// (DESIGN §3): sleeping is the Sleep Experience, a finished session
@@ -120,7 +123,7 @@ class FrenoozeApp extends StatelessWidget {
                               : AppTheme.wake(),
                           home: Stack(
                             children: <Widget>[
-                              const AppShell(),
+                              AppShell(getSleepStatistics: getSleepStatistics),
                               // Full-screen overlay above the shell so the
                               // bottom navigation cannot dismiss the mode by
                               // accident (PRD §4.4.3).

@@ -208,6 +208,7 @@ Future<void> _pumpApp(
       historyBloc: historyBloc,
       statisticsBloc: statisticsBloc,
       dataManagementBloc: dataManagementBloc,
+      getSleepStatistics: GetSleepStatistics(repository: sleepRepo),
     ),
   );
   await tester.pumpAndSettle();

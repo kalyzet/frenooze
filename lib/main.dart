@@ -84,8 +84,12 @@ void main() {
     deleteSleepSession: DeleteSleepSession(repository: repository),
   );
 
+  final GetSleepStatistics getSleepStatistics = GetSleepStatistics(
+    repository: repository,
+  );
+
   final StatisticsBloc statisticsBloc = StatisticsBloc(
-    getSleepStatistics: GetSleepStatistics(repository: repository),
+    getSleepStatistics: getSleepStatistics,
   );
 
   final DataManagementRepositoryImpl dataManagementRepository =
@@ -108,6 +112,7 @@ void main() {
       historyBloc: historyBloc,
       statisticsBloc: statisticsBloc,
       dataManagementBloc: dataManagementBloc,
+      getSleepStatistics: getSleepStatistics,
     ),
   );
 }
